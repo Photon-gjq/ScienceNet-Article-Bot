@@ -92,6 +92,20 @@ class CrawlerTests(unittest.TestCase):
         with self.assertRaises(CrawlError):
             fetch_articles(session, {"101"})
 
+    def test_http_status_is_reported_for_gateway_rejections(self):
+        for status in (403, 405, 503):
+            with self.subTest(status=status):
+                session = Mock()
+                failed_response = requests.Response()
+                failed_response.status_code = status
+                session.get.side_effect = requests.HTTPError(
+                    "remote gateway response", response=failed_response
+                )
+                with self.assertRaisesRegex(
+                    CrawlError, f"Category 7, page 1: fetch failed \\(HTTP {status}\\)"
+                ):
+                    fetch_articles(session, {"101"})
+
 
 class StateAndDeliveryTests(unittest.TestCase):
     def setUp(self):

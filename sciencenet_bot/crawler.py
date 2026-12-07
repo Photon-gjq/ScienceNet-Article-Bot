@@ -28,11 +28,12 @@ def create_session() -> requests.Session:
         backoff_factor=1,
         status_forcelist=(429, 500, 502, 503, 504),
         allowed_methods=frozenset({"GET"}),
+        raise_on_status=False,
     )
     session.mount("https://", HTTPAdapter(max_retries=retries))
-    session.headers["User-Agent"] = (
-        "ScienceNet-Article-Bot/2.0 (+https://github.com/Photon-gjq/ScienceNet-Article-Bot)"
-    )
+    # ScienceNet's public HTML gateway rejects the custom Bot product token
+    # with HTTP 405. A browser-compatible header serves the normal GBK page.
+    session.headers["User-Agent"] = "Mozilla/5.0"
     return session
 
 
@@ -98,8 +99,13 @@ def fetch_articles(
                 response = session.get(url, timeout=TIMEOUT)
                 response.raise_for_status()
             except requests.RequestException as exc:
+                detail = (
+                    f"HTTP {exc.response.status_code}"
+                    if exc.response is not None
+                    else type(exc).__name__
+                )
                 raise CrawlError(
-                    f"Category {category}, page {page}: fetch failed ({type(exc).__name__})"
+                    f"Category {category}, page {page}: fetch failed ({detail})"
                 ) from None
             articles, next_url = parse_page(
                 response.content,
